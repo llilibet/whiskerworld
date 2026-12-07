@@ -1,6 +1,6 @@
 # Entrega e Implantação Contínua (CD) no Whiskerworld
 
-Proposta de como aplicar **Entrega Contínua** e **Implantação Contínua** ao Whiskerworld: por que vale a pena, o que o projeto já tem, o que falta e as etapas para implantar. A referência é o [capítulo 10 de *Engenharia de Software Moderna*](https://engsoftmoderna.info/cap10.html) (DevOps).
+Como a **Entrega Contínua** foi aplicada ao Whiskerworld: por que vale a pena, o que o projeto já tinha, o que faltava, as etapas e o que foi implementado (seção 11). A referência é o [capítulo 10 de *Engenharia de Software Moderna*](https://engsoftmoderna.info/cap10.html) (DevOps).
 
 > **Resumo:** o Whiskerworld já tem os pré-requisitos (versionamento com PRs, 67 testes automatizados e configuração de hospedagem na Vercel), mas nada roda esses testes automaticamente nem verifica o sistema depois de publicado. Ao analisar o projeto para esta proposta, encontramos problemas de publicação que os testes atuais não detectam e que um pipeline de CD apontaria logo no primeiro deploy.
 
@@ -80,7 +80,7 @@ flowchart LR
     F -- passou --> H[Versão no ar]
 ```
 
-Ferramentas: **GitHub Actions** (com cota gratuita de uso) para o CI, e a **integração da Vercel com o GitHub** para preview, deploy e rollback. As duas já combinam com o que o projeto usa.
+Ferramentas: **GitHub Actions** (com cota gratuita de uso) para o CI, o deploy em produção, o smoke test e o rollback, e a **integração da Vercel com o GitHub** para os previews. As duas já combinam com o que o projeto usa.
 
 ---
 
@@ -138,12 +138,9 @@ Depois, ativar a **proteção da branch `main`** no GitHub (*Settings → Branch
 
 ### Etapa 3 — Deploy em produção
 
-Aqui se escolhe entre as duas práticas (ver seção 7):
+Na **Entrega Contínua** (ver seção 7), o merge na `main` gera uma versão pronta, mas a publicação espera aprovação. No GitHub, isso se faz com um *environment* `production` com revisores obrigatórios.
 
-- **Entrega Contínua:** o merge na `main` gera uma versão pronta, mas a publicação espera aprovação. No GitHub, isso se faz com um *environment* `production` com revisores obrigatórios.
-- **Implantação Contínua:** o merge na `main` publica sozinho. É o comportamento padrão da integração da Vercel.
-
-Em ambos os casos, as credenciais ficam só nas configurações da Vercel e do GitHub (*Secrets*), nunca no repositório.
+As credenciais ficam só nas configurações da Vercel e do GitHub (*Secrets*), nunca no repositório.
 
 ### Etapa 4 — Smoke test depois do deploy
 
@@ -156,16 +153,13 @@ Logo após cada publicação, uma verificação automática acessa o sistema no 
 
 ### Etapa 5 — Rollback
 
-Se o smoke test falhar, voltar à versão anterior:
-
-- pela Vercel, com **Instant Rollback** (um clique, sem novo build); ou
-- pelo Git, com `git revert` do merge que causou o problema, o que dispara um novo deploy já corrigido.
+Se o smoke test falhar, o pipeline volta sozinho à versão anterior com o **Instant Rollback** da Vercel (`vercel rollback`), sem novo build.
 
 ---
 
 ## 7. Entrega ou Implantação Contínua?
 
-**Recomendação: começar com Entrega Contínua e evoluir para Implantação Contínua.**
+**Escolha: Entrega Contínua.**
 
 | | Entrega Contínua | Implantação Contínua |
 |---|---|---|
@@ -173,13 +167,11 @@ Se o smoke test falhar, voltar à versão anterior:
 | Exige | Testes confiáveis | Testes confiáveis **e** abrangentes, monitoramento |
 | Situação do Whiskerworld | ✅ Viável agora | ⚠️ Ainda não |
 
-Por que começar pela Entrega Contínua:
+Por que Entrega Contínua:
 
 - **Os testes do frontend ainda são poucos** (7, de acessibilidade e rotas). As páginas não têm testes de comportamento, então uma mudança de interface pode passar no pipeline e mesmo assim quebrar uma tela.
 - **A produção usa dados reais no Firebase**, e um erro em produção afeta adotantes e abrigos.
 - **O grupo ainda está ajustando o fluxo de integração**, como mostraram os conflitos da TP5.
-
-Quando houver testes de interface e smoke tests estáveis, o passo de aprovação pode ser removido, o que transforma a Entrega Contínua em Implantação Contínua sem mudar mais nada no pipeline.
 
 ---
 
@@ -189,7 +181,6 @@ Quando houver testes de interface e smoke tests estáveis, o passo de aprovaçã
 - **Dados de produção.** Preview e testes nunca devem usar o Firebase de produção.
 - **Segredos.** A conta de serviço do Firebase (`FIREBASE_SERVICE_ACCOUNT`) dá acesso total ao banco. Ela deve existir só nas configurações da Vercel e do GitHub.
 - **Custos.** GitHub Actions e Vercel têm planos gratuitos suficientes para um projeto deste tamanho, mas com limites de uso.
-- **Mudanças incompletas.** Com publicação frequente, uma funcionalidade pela metade pode chegar à produção. A prática comum para isso são *feature flags* (citadas no capítulo 10): o código vai para produção desligado e é ativado quando estiver pronto.
 
 ---
 
@@ -200,9 +191,9 @@ A literatura de DevOps usa quatro métricas, conhecidas como métricas DORA (*De
 | Métrica | Pergunta | Hoje | Com CD |
 |---|---|---|---|
 | Frequência de deploy | Com que frequência publicamos? | Manual, sem registro | Registrada a cada merge |
-| Tempo de entrega (*lead time*) | Quanto tempo do commit até a produção? | Indefinido | Minutos após o merge |
+| Tempo de entrega (*lead time*) | Quanto tempo do commit até a produção? | Indefinido | 2 min de pipeline, mais o tempo até a aprovação |
 | Taxa de falha de mudanças | Quantos deploys causam problema? | Desconhecida | Medida pelo smoke test |
-| Tempo de recuperação | Quanto tempo para corrigir uma falha? | Depende de alguém perceber | Rollback em um clique |
+| Tempo de recuperação | Quanto tempo para corrigir uma falha? | Depende de alguém perceber | Rollback automático |
 
 ---
 
@@ -213,9 +204,9 @@ A literatura de DevOps usa quatro métricas, conhecidas como métricas DORA (*De
 | 0 | Corrigir a configuração | Rotas e pasta de build no `vercel.json` | — |
 | 1 | Integração Contínua | Testes, build e auditoria a cada PR; merge só se passar | GitHub Actions |
 | 2 | Preview | Uma URL por PR, com Firebase de testes | Vercel |
-| 3 | Deploy | Publicação da `main`, com aprovação (Entrega) ou automática (Implantação) | Vercel + GitHub Environments |
+| 3 | Deploy | Publicação da `main`, com aprovação | Vercel + GitHub Environments |
 | 4 | Smoke test | Verifica o sistema no ar logo após publicar | GitHub Actions |
-| 5 | Rollback | Volta à versão anterior se a verificação falhar | Vercel / `git revert` |
+| 5 | Rollback | Volta à versão anterior se a verificação falhar | Vercel (`vercel rollback`) |
 
 ---
 
@@ -226,13 +217,19 @@ O pipeline foi implementado seguindo as etapas acima, na modalidade **Entrega Co
 | Etapa | Situação | Onde |
 |---|---|---|
 | 0 — Corrigir a configuração | ✅ P1, P2 e P3 corrigidos | [`vercel.json`](../../vercel.json) |
-| 1 — Integração Contínua | ✅ Implementada | [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) |
-| 2 — Preview por PR | ✅ Código pronto (P5 corrigido); ⚙️ falta criar o Firebase de testes e conectar a Vercel | [`firebase.js`](../../client/src/firebase.js), [`smoke-preview.yml`](../../.github/workflows/smoke-preview.yml) |
-| 3 — Deploy com aprovação | ✅ Implementado; ⚙️ falta criar o environment `production` | [`deploy-producao.yml`](../../.github/workflows/deploy-producao.yml) |
-| 4 — Smoke test | ✅ Implementado | [`scripts/smoke-test.js`](../../scripts/smoke-test.js) |
-| 5 — Rollback | ✅ Automático quando o smoke test falha | [`deploy-producao.yml`](../../.github/workflows/deploy-producao.yml) |
+| 1 — Integração Contínua | ✅ Implementada; o check `testes` é obrigatório para o merge na `main` | [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) |
+| 2 — Preview por PR | ✅ Implementado (P5 corrigido): Vercel conectada ao repositório e preview usando o Firebase de testes (`whiskerworld-testes`) | [`firebase.js`](../../client/src/firebase.js), [`smoke-preview.yml`](../../.github/workflows/smoke-preview.yml) |
+| 3 — Deploy com aprovação | ✅ Implementado, com o environment `production` exigindo aprovação | [`deploy-producao.yml`](../../.github/workflows/deploy-producao.yml) |
+| 4 — Smoke test | ✅ Implementado: 9 verificações da API e 2 do frontend | [`scripts/smoke-test.js`](../../scripts/smoke-test.js) |
+| 5 — Rollback | ✅ Automático quando o smoke test falha (ainda não precisou ser executado) | [`deploy-producao.yml`](../../.github/workflows/deploy-producao.yml) |
+
+O primeiro deploy pelo pipeline foi feito no merge do PR #62: o CI levou 31 s, o deploy 49 s depois da aprovação e o smoke test 10 s, com as 11 verificações passando em `https://whiskerworld.vercel.app`. O rollback não foi executado porque o smoke test passou.
+
+Em relação ao exemplo da Etapa 1, o `ci.yml` final tem duas diferenças: no push da `main`, ele é chamado pelo `deploy-producao.yml` (`workflow_call`) em vez de rodar sozinho, para não rodar duas vezes; e a auditoria é feita separadamente no backend (só dependências de produção) e no frontend.
 
 ### O que a implementação revelou
 
+- **A Vercel tinha parado de publicar sem ninguém perceber.** O último deploy feito pela integração da Vercel com o GitHub era de 12/09; nenhum push depois disso foi publicado. Como nada verificava o sistema no ar, o problema passou despercebido. Agora a produção é publicada pelo GitHub Actions, e cada deploy fica registrado.
+- **O backend nunca tinha sido publicado.** O Root Directory do projeto na Vercel estava como `client`, então a Vercel ignorava o `vercel.json` da raiz e publicava só o frontend; as rotas da API respondiam 404. O primeiro smoke test do preview detectou a falha. O Root Directory foi alterado para a raiz do repositório no painel da Vercel, e os previews e a produção passaram a incluir a API.
+
 - **P4 resolvido, e uma regressão detectada pelos testes.** As vulnerabilidades críticas foram corrigidas com `npm audit fix`, sem mudanças de versão maior. A atualização levou o `multer` de 2.0.2 para 2.5.0 (a 2.0.2 tinha 9 vulnerabilidades de negação de serviço). Logo depois, o teste de caracterização do upload de fotos falhou: o multer 2.5.0 passou a aceitar uma foto de **exatamente** 2 MB, que antes era recusada. A nova regra é a mesma do serviço de acompanhamento, então o teste foi atualizado para o novo limite. É exatamente o cenário que o CI existe para pegar: sem ele, essa mudança teria passado despercebida.
-- **P6 — URLs compartilhadas entre frontend e API (ainda não corrigido).** As páginas `/animais`, `/animais/:tipo` e `/adocoes/:adocaoId/acompanhamento` do React Router usam os mesmos prefixos das rotas da API. Navegando pelo app, funciona, mas abrir uma dessas URLs diretamente (recarregar a página ou colar o link) entrega o JSON da API em vez da tela. Isso acontece em produção e também no ambiente de desenvolvimento, por causa do proxy do Vite. A correção definitiva é mover a API para um prefixo próprio (por exemplo, `/api/animais`), o que envolve o backend, o frontend e os testes, e por isso ficou para um PR separado.

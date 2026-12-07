@@ -147,7 +147,13 @@ whiskerworld/
 │   │   ├── melhoria-acessibilidade.md
 │   │   ├── planejamento-funcionalidades.md
 │   │   └── redesign/
+│   ├── entrega-implantacao-continua/
+│   │   ├── README.md          # Proposta e implementação do pipeline
+│   │   └── configuracao.md    # Configuração no GitHub e na Vercel
 │   ├── apresentacao-sistema.md 
+├── .github/workflows/        # Pipeline de Entrega Contínua (GitHub Actions)
+├── scripts/
+│   └── smoke-test.js         # Verificação do sistema publicado
 ├── CHANGELOG.md              # Histórico de versões
 ├── .env                      # Variáveis de ambiente (não versionar)
 ├── package.json              # Scripts e dependências do backend
@@ -209,3 +215,21 @@ npm test
 ```
 
 A justificativa da melhoria, os problemas corrigidos e as evidências de antes e depois estão em [`docs/tp4-manutencao-evolutiva/melhoria-acessibilidade.md`](docs/tp4-manutencao-evolutiva/melhoria-acessibilidade.md). O histórico de versões está no [`CHANGELOG.md`](CHANGELOG.md).
+
+---
+
+## 9. Entrega Contínua
+
+O Whiskerworld é publicado na Vercel por um pipeline de **Entrega Contínua** feito com GitHub Actions:
+
+1. **Em todo PR:** o CI roda os testes do backend e do frontend, o build e a auditoria de dependências. O merge na `main` só é liberado se o CI passar. A Vercel também publica um preview do PR, e o smoke test verifica esse preview.
+2. **Depois do merge na `main`:** o CI roda de novo, e a publicação espera a aprovação de uma pessoa no environment `production`.
+3. **Depois da aprovação:** o sistema é publicado em produção e o smoke test verifica o site no ar. Se o smoke test falhar, a produção volta sozinha para a versão anterior.
+
+Para rodar o smoke test manualmente:
+
+```bash
+npm run smoke -- https://whiskerworld.vercel.app
+```
+
+A proposta, as etapas e o que a implementação revelou estão em [`docs/entrega-implantacao-continua/README.md`](docs/entrega-implantacao-continua/README.md). A configuração feita no GitHub e na Vercel está em [`docs/entrega-implantacao-continua/configuracao.md`](docs/entrega-implantacao-continua/configuracao.md).
