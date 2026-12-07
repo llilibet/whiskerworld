@@ -43,7 +43,7 @@ Em **Settings → Secrets and variables → Actions** do repositório:
 | Secret | `VERCEL_TOKEN` | token criado no passo 1.3 |
 | Secret | `VERCEL_ORG_ID` | `orgId` de `.vercel/project.json` |
 | Secret | `VERCEL_PROJECT_ID` | `projectId` de `.vercel/project.json` |
-| Secret | `VERCEL_AUTOMATION_BYPASS_SECRET` | só se o projeto tiver *Deployment Protection*: **Settings → Deployment Protection → Protection Bypass for Automation** na Vercel |
+| Secret | `VERCEL_AUTOMATION_BYPASS_SECRET` | segredo de **Settings → Deployment Protection → Protection Bypass for Automation** na Vercel (permite que o smoke test acesse os previews protegidos) |
 | Variable | `PRODUCTION_URL` | domínio público, por exemplo `https://whiskerworld.vercel.app` |
 
 Cadastre os segredos no nível do **repositório**, não do environment: o job de rollback roda fora do environment `production`.
@@ -57,15 +57,12 @@ Em **Settings → Environments**, crie o environment `production`:
 
 Depois de cada merge na `main`, o workflow **Deploy em produção** roda o CI e para no job `deploy`, esperando aprovação. Quem aprova clica em **Review deployments → Approve and deploy** na aba *Actions*.
 
-> **Para passar a Implantação Contínua:** basta remover os *Required reviewers*. O merge passa a publicar sozinho, sem mudar nenhum arquivo.
-
 ## Passo 4 — Proteção da branch `main`
 
 Em **Settings → Branches → Add branch ruleset** (ou *Branch protection rules*), para a `main`:
 
 - **Require a pull request before merging**;
-- **Require status checks to pass**, marcando o check `testes` (aparece depois que o CI rodar pela primeira vez em um PR);
-- opcionalmente, o check `smoke-test-preview`, para exigir que o preview esteja funcionando.
+- **Require status checks to pass**, marcando o check `testes` (aparece depois que o CI rodar pela primeira vez em um PR).
 
 ## Como cada etapa se comporta
 
@@ -83,8 +80,7 @@ flowchart LR
     ST -- passou --> OK[versão no ar]
 ```
 
-- **Rollback automático:** antes de publicar, o workflow guarda a URL da versão de produção atual. Se o smoke test falhar, ele roda `vercel rollback` para essa versão e registra o motivo no resumo da execução. O commit com problema continua na `main` e deve ser corrigido com um novo PR ou com `git revert`.
-- **Rollback manual:** pelo painel da Vercel (**Deployments → ⋯ → Instant Rollback**) ou com `git revert` do merge.
+- **Rollback automático:** antes de publicar, o workflow guarda a URL da versão de produção atual. Se o smoke test falhar, ele roda `vercel rollback` para essa versão e registra o motivo no resumo da execução. O commit com problema continua na `main` e deve ser corrigido com um novo PR.
 
 ## Rodar o smoke test manualmente
 
